@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${pageTitle}">Add New City</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-white">
+    <div class="min-h-screen">
+        <!-- Header -->
+        <header class="bg-white border-b border-gray-300">
+            <div class="container mx-auto px-4 py-6">
+                <a href="/" class="text-black hover:underline mb-2 inline-block">Back to Cities</a>
+                <h1 class="text-3xl font-normal text-black">Add New City</h1>
+            </div>
+        </header>
+
+        <div class="container mx-auto px-4 py-8">
+            <div class="max-w-2xl mx-auto">
+                <div class="bg-white border border-gray-300 p-8">
+                    <form action="/cities/create" method="post" class="space-y-6">
+                        <div>
+                            <label for="name" class="block text-sm font-medium text-black mb-2">City Name</label>
+                            <input type="text" id="name" name="name" required
+                                   class="w-full px-4 py-3 border border-gray-300 focus:outline-none focus:border-black"
+                                   placeholder="e.g., Tokyo">
+                        </div>
+
+                        <div>
+                            <label for="population" class="block text-sm font-medium text-black mb-2">Population</label>
+                            <input type="number" id="population" name="population" required min="1"
+                                   class="w-full px-4 py-3 border border-gray-300 focus:outline-none focus:border-black"
+                                   placeholder="e.g., 14000000">
+                        </div>
+
+                        <div class="flex gap-4">
+                            <button type="submit"
+                                    class="flex-1 bg-black hover:bg-gray-800 text-white py-3 px-6 transition font-medium">
+                                Create City
+                            </button>
+                            <a href="/"
+                               class="flex-1 text-center bg-white border border-gray-400 hover:border-black text-black py-3 px-6 transition font-medium">
+                                Cancel
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
+

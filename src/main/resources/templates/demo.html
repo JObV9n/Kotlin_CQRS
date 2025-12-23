@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event Sourcing Demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-white">
+    <div class="min-h-screen">
+        <!-- Header -->
+        <header class="bg-white border-b border-gray-300 shadow-sm">
+            <div class="container mx-auto px-4 py-6">
+                <a href="/" class="text-black hover:underline mb-2 inline-block">Back to Cities</a>
+                <h1 class="text-3xl font-normal text-black">Event Sourcing Demo</h1>
+                <p class="text-black mt-2">Interactive scenarios demonstrating Event Sourcing advantages</p>
+            </div>
+        </header>
+
+        <div class="container mx-auto px-4 py-8">
+            <!-- Scenario Selection -->
+            <div class="bg-white border border-gray-300 p-6 mb-6">
+                <h2 class="text-2xl font-normal text-black mb-4">Scenarios</h2>
+                <p class="text-black mb-4">Select a scenario:</p>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <button onclick="runScenario1()" class="bg-white border border-gray-400 hover:border-black text-black p-4 text-left transition">
+                        <div class="font-medium text-lg mb-2">Scenario 1: Audit Trail</div>
+                        <div class="text-sm text-gray-700">Complete history of all changes with timestamps</div>
+                    </button>
+
+                    <button onclick="runScenario2()" class="bg-white border border-gray-400 hover:border-black text-black p-4 text-left transition">
+                        <div class="font-medium text-lg mb-2">Scenario 2: Time Travel</div>
+                        <div class="text-sm text-gray-700">View data at any point in the past</div>
+                    </button>
+
+                    <button onclick="runScenario3()" class="bg-white border border-gray-400 hover:border-black text-black p-4 text-left transition">
+                        <div class="font-medium text-lg mb-2">Scenario 3: Event Replay</div>
+                        <div class="text-sm text-gray-700">Rebuild state step-by-step from events</div>
+                    </button>
+
+                    <button onclick="runScenario4()" class="bg-white border border-gray-400 hover:border-black text-black p-4 text-left transition">
+                        <div class="font-medium text-lg mb-2">Scenario 4: Compliance</div>
+                        <div class="text-sm text-gray-700">Generate compliance reports</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Output Area -->
+            <div id="outputArea" class="hidden">
+                <div class="bg-white border border-gray-300 p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-2xl font-normal text-black" id="outputTitle">Results</h2>
+                        <button onclick="clearOutput()" class="text-sm text-black hover:underline">Clear</button>
+                    </div>
+                    <div id="outputContent" class="space-y-4"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8080';
+        let demoCity = null;
+
+        async function runScenario1() {
+            showOutput('📊 Scenario 1: Complete Audit Trail', 'Running scenario...');
+
+            try {
+                const createRes = await fetch(`${API_BASE}/cities`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: 'DemoCity', population: 1000000 })
+                });
+                const createData = await createRes.json();
+                demoCity = createData.id;
+
+                await sleep(1000);
+                await fetch(`${API_BASE}/cities/${demoCity}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: 'DemoCity', population: 1200000 })
+                });
+
+                await sleep(1000);
+                await fetch(`${API_BASE}/cities/${demoCity}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: 'DemoCity', population: 1500000 })
+                });
+
+                await sleep(1000);
+                await fetch(`${API_BASE}/cities/${demoCity}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: 'DemoCity Renamed', population: 1800000 })
+                });
+
+                // Get audit report
+                const auditRes = await fetch(`${API_BASE}/cities/${demoCity}/audit`);
+                console.log('Audit response status:', auditRes.status);
+                console.log('Audit response headers:', auditRes.headers.get('content-type'));
+
+                const auditText = await auditRes.text();
+                console.log('Audit raw response:', auditText);
+
+                let audit;
+                try {
+                    audit = JSON.parse(auditText);
+                    console.log('Audit parsed:', audit);
+                } catch (e) {
+                    showOutput('Error', `
+                        <div class="text-black border border-gray-300 p-4">
+                            <div class="font-medium mb-2">Failed to parse audit response</div>
+                            <div class="text-sm">Response was not valid JSON</div>
+                            <pre-class="text-xs mt-2 bg-gray-100 p-2 border border-gray-200 overflow-auto">${auditText.substring(0, 500)}</pre>
+                        </div>
+                    `);
+                    return;
+                }
+
+                if (audit.error || !audit.audit_trail) {
+                    showOutput('Error', `
+                        <div class="text-black border border-gray-300 p-4">
+                            <div class="font-medium mb-2">Failed to generate audit report</div>
+                            <div class="text-sm">${audit.error || audit.message || 'Unknown error'}</div>
+                            ${audit.type ? `<div class="text-xs mt-2">Error Type: ${audit.type}</div>` : ''}
+                        </div>
+                    `);
+                    return;
+                }
+
+                let html = `
+                    <div class="bg-white border border-gray-300 p-4 mb-4">
+                        <div class="font-medium text-black mb-2">Scenario Complete</div>
+                        <div class="text-sm text-black">
+                            Created city and made ${audit.total_changes - 1} updates with different population values and name change.
+                            This is impossible with normal CRUD - history would be lost.
+                        </div>
+                    </div>
+
+                    <div class="bg-white border border-gray-300 p-4 mb-4">
+                        <div class="font-mono text-sm text-black">
+                            <div>Total Changes: ${audit.total_changes}</div>
+                            <div>First Event: ${audit.first_event}</div>
+                            <div>Last Event: ${audit.last_event}</div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div class="font-medium text-lg text-black">Complete Change History:</div>
+                `;
+
+                (audit.audit_trail || []).forEach(change => {
+                    html += `
+                        <div class="border border-gray-300 p-4 bg-white">
+                            <div class="flex justify-between items-start mb-2">
+                                <div class="font-medium text-black">Change ${change.change_number}: ${change.event_type}</div>
+                                <div class="text-xs bg-gray-200 px-2 py-1 text-black">v${change.version}</div>
+                            </div>
+                            <div class="text-sm text-gray-700 mb-2">${change.formatted_date}</div>
+                            <div class="text-sm text-black">${change.description}</div>
+                        </div>
+                    `;
+                });
+
+                html += `</div>`;
+
+                showOutput('Scenario 1: Complete Audit Trail', html);
+
+            } catch (error) {
+                showOutput('Error', `<div class="text-black border border-gray-300 p-4">Error: ${error.message}</div>`);
+            }
+        }
+
+        async function runScenario2() {
+            if (!demoCity) {
+                showOutput('Info', '<div class="text-black border border-gray-300 p-4">Please run Scenario 1 first to create demo data</div>');
+                return;
+            }
+
+            showOutput('Scenario 2: Time Travel', 'Fetching historical states...');
+
+            try {
+                // Get all events to find timestamps
+                const eventsRes = await fetch(`${API_BASE}/cities/${demoCity}/events`);
+                const events = await eventsRes.json();
+
+                let html = `
+                    <div class="bg-white border border-gray-300 p-4 mb-4">
+                        <div class="font-medium text-black mb-2">Time Travel Feature</div>
+                        <div class="text-sm text-black">
+                            We can view the city state at ANY point in time.
+                            Try this with normal CRUD - it is impossible.
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                `;
+
+                // Show state at each event
+                for (let i = 0; i < events.length; i++) {
+                    const event = events[i];
+                    const travelRes = await fetch(`${API_BASE}/cities/${demoCity}/time-travel/${event.timestamp}`);
+                    const state = await travelRes.json();
+
+                    html += `
+                        <div class="border border-gray-300 p-4 bg-white">
+                            <div class="flex justify-between items-start mb-2">
+                                <div class="font-medium text-lg text-black">After Event ${i + 1}</div>
+                                <div class="text-xs bg-gray-200 px-2 py-1 text-black">Version ${state.version_at_time}</div>
+                            </div>
+                            <div class="text-sm text-gray-700 mb-3">${state.formatted_date}</div>
+                            <div class="bg-gray-50 p-3 border border-gray-200 text-black">
+                                <div>Name: ${state.city.name}</div>
+                                <div>Population: ${state.city.population.toLocaleString()}</div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                html += `</div>`;
+                showOutput('Scenario 2: Time Travel Results', html);
+
+            } catch (error) {
+                showOutput('Error', `<div class="text-black border border-gray-300 p-4">Error: ${error.message}</div>`);
+            }
+        }
+
+        async function runScenario3() {
+            if (!demoCity) {
+                showOutput('Info', '<div class="text-black border border-gray-300 p-4">Please run Scenario 1 first to create demo data</div>');
+                return;
+            }
+
+            showOutput('Scenario 3: Event Replay', 'Replaying events...');
+
+            try {
+                const replayRes = await fetch(`${API_BASE}/cities/${demoCity}/replay`);
+                const replay = await replayRes.json();
+
+                let html = `
+                    <div class="bg-white border border-gray-300 p-4 mb-4">
+                        <div class="font-medium text-black mb-2">Event Replay</div>
+                        <div class="text-sm text-black">
+                            Rebuilding state step-by-step from events. Perfect for debugging and data recovery.
+                            CRUD cannot do this - data is overwritten.
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div class="font-medium text-lg text-black">Replay Steps:</div>
+                `;
+
+                replay.replay_steps.forEach((step, index) => {
+                    html += `
+                        <div class="border border-gray-300 p-4 bg-white">
+                            <div class="flex justify-between mb-2">
+                                <div class="font-medium text-black">Step ${index + 1}: ${step.event_type}</div>
+                                <div class="text-xs bg-gray-200 px-2 py-1 text-black">Version ${step.version}</div>
+                            </div>
+                            <div class="text-xs text-gray-700 mb-2">${step.formatted_date}</div>
+                            ${step.state_after.is_deleted ?
+                                '<div class="text-black font-medium">State: DELETED</div>' :
+                                `<div class="bg-gray-50 p-2 border border-gray-200 text-sm text-black">
+                                    State: ${step.state_after.name} - ${step.state_after.population.toLocaleString()}
+                                </div>`
+                            }
+                        </div>
+                    `;
+                });
+
+                html += `
+                    </div>
+                    <div class="mt-4 bg-white border border-gray-300 p-4">
+                        <div class="font-medium text-black mb-2">Final State After Replay:</div>
+                        ${replay.final_state.deleted ?
+                            '<div class="text-black">DELETED</div>' :
+                            `<div class="text-black">
+                                <div>Name: ${replay.final_state.name}</div>
+                                <div>Population: ${replay.final_state.population.toLocaleString()}</div>
+                                <div>Version: ${replay.final_state.version}</div>
+                            </div>`
+                        }
+                    </div>
+                `;
+
+                showOutput('Scenario 3: Event Replay Results', html);
+
+            } catch (error) {
+                showOutput('Error', `<div class="text-black border border-gray-300 p-4">Error: ${error.message}</div>`);
+            }
+        }
+
+        async function runScenario4() {
+            if (!demoCity) {
+                showOutput('Info', '<div class="text-black border border-gray-300 p-4">Please run Scenario 1 first to create demo data</div>');
+                return;
+            }
+
+            showOutput('Scenario 4: Compliance Report', 'Generating report...');
+
+            try {
+                const complianceRes = await fetch(`${API_BASE}/cities/${demoCity}/compliance-report`);
+                const report = await complianceRes.json();
+
+                let html = `
+                    <div class="bg-white border border-gray-300 p-4 mb-4">
+                        <div class="font-medium text-black mb-2">Compliance Report</div>
+                        <div class="text-sm text-black">
+                            Auditors and regulators require proof of data integrity and complete change history.
+                            Event Sourcing provides this automatically.
+                        </div>
+                    </div>
+
+                    <div class="bg-white border border-gray-300 p-6 space-y-4">
+                        <div class="text-2xl font-medium text-black mb-4">Compliance Report</div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-gray-50 p-4 border border-gray-200">
+                                <div class="text-sm text-gray-700">Report Generated</div>
+                                <div class="font-medium text-black">${new Date(report.report_generated_at).toLocaleString()}</div>
+                            </div>
+                            <div class="bg-gray-50 p-4 border border-gray-200">
+                                <div class="text-sm text-gray-700">City ID</div>
+                                <div class="font-mono text-xs text-black">${report.city_id}</div>
+                            </div>
+                            <div class="bg-gray-50 p-4 border border-gray-200">
+                                <div class="text-sm text-gray-700">Total Events</div>
+                                <div class="font-medium text-2xl text-black">${report.compliance_summary.total_events}</div>
+                            </div>
+                            <div class="bg-gray-50 p-4 border border-gray-200">
+                                <div class="text-sm text-gray-700">Number of Updates</div>
+                                <div class="font-medium text-2xl text-black">${report.compliance_summary.number_of_updates}</div>
+                            </div>
+                        </div>
+
+                        <div class="border-t border-gray-300 pt-4">
+                            <div class="font-medium text-black mb-2">Audit Trail Status:</div>
+                            <div class="space-y-2 text-sm text-black">
+                                <div>Audit Trail Complete: ${report.compliance_summary.audit_trail_complete}</div>
+                                <div>Data Integrity Verified: ${report.compliance_summary.data_integrity_verified}</div>
+                                <div>All Events Traceable: Yes</div>
+                            </div>
+                        </div>
+
+                        <div class="border-t border-gray-300 pt-4">
+                            <div class="font-medium text-black mb-2">Timeline:</div>
+                            <div class="text-sm text-black">
+                                <div>Created: ${report.compliance_summary.created_at_formatted}</div>
+                                <div>Last Modified: ${report.compliance_summary.last_modified_formatted}</div>
+                                <div>Current Version: ${report.compliance_summary.current_version}</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                showOutput('Scenario 4: Compliance Report', html);
+
+            } catch (error) {
+                showOutput('Error', `<div class="text-black border border-gray-300 p-4">Error: ${error.message}</div>`);
+            }
+        }
+
+        function showOutput(title, content) {
+            document.getElementById('outputArea').classList.remove('hidden');
+            document.getElementById('outputTitle').textContent = title;
+            document.getElementById('outputContent').innerHTML = content;
+            document.getElementById('outputArea').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function clearOutput() {
+            document.getElementById('outputArea').classList.add('hidden');
+            demoCity = null;
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+    </script>
+</body>
+</html>
+

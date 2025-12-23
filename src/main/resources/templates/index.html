@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${pageTitle}">City Management System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-white">
+    <div class="min-h-screen">
+        <!-- Header -->
+        <header class="bg-white border-b border-gray-300 shadow-sm">
+            <div class="container mx-auto px-4 py-6">
+                <h1 class="text-3xl font-normal text-black">City Management System</h1>
+                <p class="text-black mt-2">Event Sourcing & CQRS Demo</p>
+            </div>
+        </header>
+
+        <div class="container mx-auto px-4 py-8">
+            <!-- Demo Button -->
+            <div class="mb-6 bg-white border border-gray-300 p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-2xl font-medium text-black mb-2">Event Sourcing Demo</h2>
+                        <p class="text-black">Run interactive scenarios to understand Event Sourcing advantages</p>
+                    </div>
+                    <a href="/demo" class="bg-black text-white hover:bg-gray-800 font-medium py-3 px-8 transition">
+                        View Demo
+                    </a>
+                </div>
+            </div>
+
+            <!-- Add New City Button -->
+            <div class="mb-6">
+                <a href="/cities/new" class="inline-block bg-black hover:bg-gray-800 text-white font-medium py-3 px-6 transition">
+                    Add New City
+                </a>
+            </div>
+
+            <!-- Cities List -->
+            <div class="bg-white border border-gray-300 p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-normal text-black">
+                        All Cities
+                    </h2>
+                    <button onclick="location.reload()"
+                        class="bg-white border border-gray-400 hover:border-black px-3 py-1 text-sm font-medium transition">
+                        Refresh
+                    </button>
+                </div>
+                <div id="citiesList" class="space-y-3">
+                    <p th:if="${#lists.isEmpty(cities)}" class="text-gray-700 text-center py-8">No cities yet. Create your first city</p>
+                </div>
+            </div>
+
+            <!-- Cities Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div th:if="${#lists.isEmpty(cities)}" class="col-span-full">
+                    <div class="bg-white border border-gray-300 p-12 text-center">
+                        <p class="text-gray-700 text-lg">No cities yet. Create your first city</p>
+                    </div>
+                </div>
+
+                <div th:each="city : ${cities}" class="bg-white border border-gray-300 hover:border-black transition">
+                    <div class="p-6">
+                        <h2 class="text-2xl font-medium text-black mb-2" th:text="${city.name}">City Name</h2>
+                        <p class="text-black mb-4">
+                            <span class="font-medium">Population:</span>
+                            <span th:text="${#numbers.formatInteger(city.population, 3, 'COMMA')}">0</span>
+                        </p>
+                        <div class="text-xs text-gray-700 mb-4">
+                            Version: <span th:text="${city.version}">0</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <a th:href="'/cities/' + ${city.id}"
+                               class="flex-1 text-center bg-black hover:bg-gray-800 text-white py-2 px-4 transition">
+                                View Details
+                            </a>
+                            <a th:href="'/cities/' + ${city.id} + '/edit'"
+                               class="flex-1 text-center bg-white border border-gray-400 hover:border-black text-black py-2 px-4 transition">
+                                Edit
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
+
